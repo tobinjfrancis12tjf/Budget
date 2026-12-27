@@ -1,5 +1,5 @@
 
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1f6feb"><title>Budget</title>
 <style>
 :root{--pri:#1f6feb;--bd:#d8dee4;--mut:#5f6b76;--bad:#cf222e;--good:#1a7f37;--bg:#f4f6f8;--n:#eef1f4}
@@ -39,7 +39,7 @@ nav .on{color:var(--pri)}
 (function(){
 const KEY='budget_pro_v1';
 const DEF={income:{'Salary':['Fixed','Variable pay'],'Gift':[],'Other':[]},expense:{'Food':['Groceries','Dining out'],'Transport':['Fuel','Cab'],'Bills':['Electricity','Mobile','Internet'],'Shopping':['Online','Offline'],'Health':[],'Family':[],'EMI':[],'Other':[]},savings:{'Savings':['Stocks','Mutual funds','FD','Other']}};
-function fresh(){return {setup:false,cats:{income:{},expense:{},savings:{}},banks:[],cards:[],entries:[],recurring:[],lending:[],debts:[],stmts:{},opening:{},cardPays:[]};}
+function fresh(){return {setup:false,cats:{income:{},expense:{},savings:{}},banks:[],cards:[],entries:[],recurring:[],lending:[],debts:[],stmts:{},opening:{},cardPays:[],bankOpen:{}};}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d)return Object.assign(fresh(),d);}catch(e){}return fresh();}
 let DB=load();
 function save(){localStorage.setItem(KEY,JSON.stringify(DB));}
@@ -258,6 +258,28 @@ R.summary=function(app){
  const oi=el('input',{type:'number',placeholder:fmt(s.open)});oc.appendChild(oi);
  oc.appendChild(el('button',{class:'btn sm',text:'Save opening balance',onclick:()=>{if(oi.value!==''){DB.opening[cur]=parseFloat(oi.value)||0;save();render();}}}));
  app.appendChild(oc);
+ const bc=el('div',{class:'card'});bc.appendChild(el('b',{text:'Money in each bank, till end of '+monthName(cur)}));
+ if(!DB.banks.length)bc.appendChild(el('p',{class:'mut',text:'No bank accounts yet. Add one in More, then Customise.'}));
+ let bankTotal=0;
+ DB.banks.forEach(b=>{
+  const upto=e=>e.date.slice(0,7)<=cur;
+  const inc=sum(DB.entries.filter(e=>e.type==='income'&&e.pay===b&&upto(e)));
+  const sp=sum(DB.entries.filter(e=>e.type==='expense'&&e.pay===b&&upto(e)));
+  const cp=DB.cardPays.filter(p=>p.bank===b&&p.date.slice(0,7)<=cur).reduce((x,p)=>x+p.amount,0);
+  const sv=sum(DB.entries.filter(e=>e.type==='savings'&&e.pay===b&&upto(e)));
+  const st=DB.bankOpen[b]||0;
+  const bal=st+inc-sp-cp;bankTotal+=bal;
+  const box=el('div',{class:'item'});
+  box.appendChild(el('div',{class:'row',html:'<b>'+b+'</b><b class="'+(bal<0?'neg':'pos')+'">'+fmt(bal)+'</b>'}));
+  box.appendChild(el('div',{class:'mut',text:'Start '+fmt(st)+' + received '+fmt(inc)+' - spent '+fmt(sp)+' - card bills '+fmt(cp)+(sv?'. Includes '+fmt(sv)+' saved here.':'')}));
+  const si=el('input',{type:'number',placeholder:'Starting balance',value:DB.bankOpen[b]!==undefined?DB.bankOpen[b]:''});
+  si.onchange=()=>{DB.bankOpen[b]=parseFloat(si.value)||0;save();render();};
+  box.appendChild(el('label',{text:'Starting balance in '+b}));box.appendChild(si);
+  bc.appendChild(box);
+ });
+ if(DB.banks.length)bc.appendChild(el('div',{class:'row',style:'margin-top:8px',html:'<span>All banks together</span><b>'+fmt(bankTotal)+'</b>'}));
+ bc.appendChild(el('p',{class:'mut',text:'UPI and cash spending is not taken from any bank here.'}));
+ app.appendChild(bc);
  app.appendChild(expandList('Expenses (net of offsets), tap to open',netExpense(cur)));
  app.appendChild(expandList('Income, tap to open',groupBy(s.es,'income',true),'#1a7f37'));
  const oi2=s.es.filter(e=>e.type==='income'&&e.offCat);const ocard=el('div',{class:'card'});ocard.appendChild(el('b',{text:'Offset income received'}));
@@ -339,7 +361,7 @@ function vCustom(app){
  const ni=el('input',{placeholder:'Category name'});nc.appendChild(ni);
  nc.appendChild(el('button',{class:'btn pri',text:'Add category',onclick:()=>{const v=ni.value.trim();if(v&&!cats[v]){cats[v]=[];save();render();}}}));
  app.appendChild(nc);
- app.appendChild(listEditor('Bank accounts',DB.banks,(o,n)=>{DB.entries.forEach(e=>{if(e.pay===o)e.pay=n;});DB.recurring.forEach(r=>{if(r.pay===o)r.pay=n;});}));
+ app.appendChild(listEditor('Bank accounts',DB.banks,(o,n)=>{if(DB.bankOpen[o]!==undefined){DB.bankOpen[n]=DB.bankOpen[o];delete DB.bankOpen[o];}DB.cardPays.forEach(p=>{if(p.bank===o)p.bank=n;});DB.entries.forEach(e=>{if(e.pay===o)e.pay=n;});DB.recurring.forEach(r=>{if(r.pay===o)r.pay=n;});}));
  app.appendChild(listEditor('Credit cards',DB.cards,(o,n)=>{DB.entries.forEach(e=>{if(e.pay===o)e.pay=n;});DB.recurring.forEach(r=>{if(r.pay===o)r.pay=n;});}));
 }
 function vCards(app){
