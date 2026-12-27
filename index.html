@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1f6feb"><title>Budget</title>
 <style>
@@ -48,6 +47,8 @@ function el(t,a,k){const e=document.createElement(t);if(a)for(const x in a){if(x
 function fmt(n){return '\u20b9'+Math.round(n||0).toLocaleString('en-IN');}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function pad(n){return String(n).padStart(2,'0');}
+const ICONS=[['fuel','⛽'],['grocer','🛒'],['dining','🍴'],['food','🍽️'],['cab','🚕'],['transport','🚗'],['electric','💡'],['mobile','📱'],['internet','🌐'],['phone','📞'],['bill','🧾'],['online','📦'],['offline','🏬'],['shop','🛍️'],['health','🏥'],['insur','🛡️'],['parent','👪'],['family','👨‍👩‍👧'],['emi','🏦'],['ksfe','💰'],['film','🎞️'],['gaming','🎮'],['subscri','📺'],['entertain','🎬'],['tuition','📚'],['course','💻'],['book','📖'],['exam','📝'],['educ','🎓'],['stay','🛏️'],['office','🏢'],['fixed','📌'],['variable','📈'],['salary','💼'],['gift','🎁'],['quick','🚖'],['stock','📊'],['mutual','📈'],['fd','🏛️'],['saving','🐖'],['rent','🏠']];
+function ico(n){const s=String(n||'').toLowerCase();for(const p of ICONS){if(s.indexOf(p[0])>=0)return p[1]+' ';}return '🔹 ';}
 function todayStr(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 let cur=todayStr().slice(0,7);
 function shiftMonth(m,k){const y=+m.slice(0,4),mo=+m.slice(5,7)-1+k;const d=new Date(y,mo,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
@@ -120,7 +121,7 @@ function renderSetup(app){
  c.appendChild(el('label',{text:'Categories'}));
  const sel=el('select',{html:'<option value="def">Start with simple defaults</option><option value="empty">Start empty, I will add my own</option>'});c.appendChild(sel);
  const err=el('div',{class:'err'});c.appendChild(err);
- c.appendChild(el('button',{class:'btn pri',text:'Finish setup',onclick:()=>{
+ c.appendChild(el('button',{class:'btn pri',text:'✅ Finish setup',onclick:()=>{
   const split=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
   DB.banks=split(banks.value);DB.cards=split(cards.value);
   if(!DB.banks.length){err.textContent='Add at least one bank account';return;}
@@ -139,16 +140,16 @@ R.home=function(app){
  c.appendChild(el('b',{text:'Recent'}));
  const list=s.es.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
  if(!list.length)c.appendChild(el('p',{class:'mut',text:'Nothing yet this month.'}));
- list.forEach(e=>c.appendChild(el('div',{class:'row item'},[el('span',{html:(e.sub||e.cat)+'<br><small class="mut">'+e.date+' \u00b7 '+e.pay+'</small>'}),el('b',{class:e.type==='expense'?'neg':'pos',text:(e.type==='expense'?'-':'+')+fmt(e.amount)})])));
+ list.forEach(e=>c.appendChild(el('div',{class:'row item'},[el('span',{html:ico(e.sub||e.cat)+(e.sub||e.cat)+'<br><small class="mut">'+e.date+' \u00b7 '+e.pay+'</small>'}),el('b',{class:e.type==='expense'?'neg':'pos',text:(e.type==='expense'?'-':'+')+fmt(e.amount)})])));
  app.appendChild(c);
 };
 let editing=null;
 function catSelect(type,selCat,selSub,onChange){
  const cats=DB.cats[type]||{};
- const cs=el('select');Object.keys(cats).forEach(c=>cs.appendChild(el('option',{value:c,text:c})));
+ const cs=el('select');Object.keys(cats).forEach(c=>cs.appendChild(el('option',{value:c,text:ico(c)+c})));
  if(selCat&&cats[selCat])cs.value=selCat;
  const ss=el('select');
- function fillSub(keep){ss.innerHTML='';const subs=cats[cs.value]||[];ss.style.display=subs.length?'block':'none';subs.forEach(s=>ss.appendChild(el('option',{value:s,text:s})));if(keep&&subs.indexOf(keep)>=0)ss.value=keep;}
+ function fillSub(keep){ss.innerHTML='';const subs=cats[cs.value]||[];ss.style.display=subs.length?'block':'none';subs.forEach(s=>ss.appendChild(el('option',{value:s,text:ico(s)+s})));if(keep&&subs.indexOf(keep)>=0)ss.value=keep;}
  cs.onchange=()=>{fillSub();if(onChange)onChange();};
  fillSub(selSub);
  return {cs,ss};
@@ -160,7 +161,7 @@ R.add=function(app){
  const host=el('div',{class:'card'});app.appendChild(host);
  function draw(){
   seg.innerHTML='';host.innerHTML='';
-  ['expense','income','savings'].forEach(t=>seg.appendChild(el('button',{text:t[0].toUpperCase()+t.slice(1),class:t===type?'on':'',onclick:()=>{type=t;draw();}})));
+  ['expense','income','savings'].forEach(t=>seg.appendChild(el('button',{text:({expense:'💸 ',income:'💰 ',savings:'🐖 '})[t]+t[0].toUpperCase()+t.slice(1),class:t===type?'on':'',onclick:()=>{type=t;draw();}})));
   if(!Object.keys(DB.cats[type]||{}).length){host.appendChild(el('p',{class:'mut',text:'No '+type+' categories yet. Add some in More, then Customise.'}));return;}
   host.appendChild(el('label',{text:'Amount (\u20b9)'}));
   const amt=el('input',{type:'number',min:'0',step:'1',inputmode:'decimal'});if(ed&&ed.type===type)amt.value=ed.amount;host.appendChild(amt);
@@ -169,7 +170,7 @@ R.add=function(app){
   host.appendChild(el('label',{text:'Category'}));
   const cp=catSelect(type,ed&&ed.type===type?ed.cat:null,ed&&ed.type===type?ed.sub:null);
   host.appendChild(cp.cs);host.appendChild(cp.ss);
-  host.appendChild(el('label',{text:type==='expense'?'Paid from':(type==='income'?'Received in (bank account)':'Which bank holds it')}));
+  host.appendChild(el('label',{text:type==='expense'?'Paid from':(type==='income'?'Received in (bank account)':'Paid from (bank account)')}));
   const pay=el('select');(type==='expense'?payOptions():DB.banks).forEach(p=>pay.appendChild(el('option',{value:p,text:p})));
   if(ed&&ed.pay)pay.value=ed.pay;host.appendChild(pay);
   let off=null;
@@ -188,7 +189,7 @@ R.add=function(app){
    rep=el('input',{type:'checkbox'});l.appendChild(rep);l.appendChild(document.createTextNode('Repeat every month on this date'));host.appendChild(l);
   }
   const err=el('div',{class:'err'});host.appendChild(err);
-  host.appendChild(el('button',{class:'btn pri',text:ed?'Save changes':'Save entry',onclick:()=>{
+  host.appendChild(el('button',{class:'btn pri',text:ed?'💾 Save changes':'💾 Save entry',onclick:()=>{
    const a=parseFloat(amt.value);
    if(!a||a<=0){err.textContent='Enter a valid amount first';return;}
    if(!dt.value){err.textContent='Pick a date first';return;}
@@ -209,12 +210,12 @@ R.history=function(app){
  const c=el('div',{class:'card'});
  if(!es.length)c.appendChild(el('p',{class:'mut',text:'No entries this month.'}));
  es.forEach(e=>{
-  const lbl=e.cat+(e.sub?' > '+e.sub:'');
+  const lbl=ico(e.sub||e.cat)+e.cat+(e.sub?' > '+e.sub:'');
   const extra=e.offCat?'<br><small class=mut>Offsets '+e.offCat+(e.offSub?' > '+e.offSub:'')+'</small>':'';
   const row=el('div',{class:'item'});
   row.appendChild(el('div',{class:'row'},[el('span',{html:lbl+'<br><small class=mut>'+e.date+' \u00b7 '+e.pay+(e.note?' \u00b7 '+e.note:'')+'</small>'+extra}),el('b',{class:e.type==='expense'?'neg':'pos',text:(e.type==='expense'?'-':'+')+fmt(e.amount)})]));
   row.appendChild(el('div',{style:'display:flex;gap:8px;margin-top:6px'},[
-   el('button',{class:'btn sm',text:'Edit',onclick:()=>{editing=e;go('add');}}),
+   el('button',{class:'btn sm',text:'✏️ Edit',onclick:()=>{editing=e;go('add');}}),
    el('button',{class:'btn sm',text:'Delete',onclick:()=>{if(confirm('Delete this entry?')){DB.entries=DB.entries.filter(x=>x.id!==e.id);save();render();}}})
   ]));
   c.appendChild(row);
@@ -240,7 +241,7 @@ function expandList(title,obj,color){
  keys.forEach(k=>{
   const d=el('details',{style:'padding:8px 0;border-bottom:1px solid var(--n)'});
   const s=el('summary',{style:'cursor:pointer'});
-  s.appendChild(el('span',{class:'row',html:'<span>'+k+'</span><b>'+fmt(obj[k].t)+'</b>'}));
+  s.appendChild(el('span',{class:'row',html:'<span>'+ico(k)+k+'</span><b>'+fmt(obj[k].t)+'</b>'}));
   const bar=el('div',{class:'bar'},[el('i',{style:'width:'+Math.max(0,Math.round(Math.abs(obj[k].t)/mx*100))+'%'+(color?';background:'+color:'')})]);
   s.appendChild(bar);d.appendChild(s);
   Object.keys(obj[k].s).forEach(n=>d.appendChild(el('div',{class:'sub',html:'<span>'+n+'</span><span>'+fmt(obj[k].s[n])+'</span>'})));
@@ -268,10 +269,10 @@ R.summary=function(app){
   const cp=DB.cardPays.filter(p=>p.bank===b&&p.date.slice(0,7)<=cur).reduce((x,p)=>x+p.amount,0);
   const sv=sum(DB.entries.filter(e=>e.type==='savings'&&e.pay===b&&upto(e)));
   const st=DB.bankOpen[b]||0;
-  const bal=st+inc-sp-cp;bankTotal+=bal;
+  const bal=st+inc-sp-cp-sv;bankTotal+=bal;
   const box=el('div',{class:'item'});
   box.appendChild(el('div',{class:'row',html:'<b>'+b+'</b><b class="'+(bal<0?'neg':'pos')+'">'+fmt(bal)+'</b>'}));
-  box.appendChild(el('div',{class:'mut',text:'Start '+fmt(st)+' + received '+fmt(inc)+' - spent '+fmt(sp)+' - card bills '+fmt(cp)+(sv?'. Includes '+fmt(sv)+' saved here.':'')}));
+  box.appendChild(el('div',{class:'mut',text:'Start '+fmt(st)+' + received '+fmt(inc)+' - spent '+fmt(sp)+' - card bills '+fmt(cp)+(sv?' - invested '+fmt(sv):'')}));
   const si=el('input',{type:'number',placeholder:'Starting balance',value:DB.bankOpen[b]!==undefined?DB.bankOpen[b]:''});
   si.onchange=()=>{DB.bankOpen[b]=parseFloat(si.value)||0;save();render();};
   box.appendChild(el('label',{text:'Starting balance in '+b}));box.appendChild(si);
@@ -289,7 +290,7 @@ R.summary=function(app){
  app.appendChild(ocard);
  app.appendChild(expandList('Savings by type',groupBy(s.es,'savings'),'#8250df'));
  const byBank={};s.es.filter(e=>e.type==='savings').forEach(e=>{const o=byBank[e.pay]||(byBank[e.pay]={t:0,s:{}});o.t+=e.amount;const k=e.cat+(e.sub?' > '+e.sub:'');o.s[k]=(o.s[k]||0)+e.amount;});
- app.appendChild(expandList('Savings by bank',byBank,'#8250df'));
+ /* savings are tracked by type only */
  const rc=el('div',{class:'card'});rc.appendChild(el('b',{text:'Card statement check'}));
  if(!DB.cards.length)rc.appendChild(el('p',{class:'mut',text:'No cards added yet.'}));
  DB.cards.forEach(cn=>{
@@ -310,12 +311,12 @@ R.more=function(app){
  if(!moreView){
   app.appendChild(el('h3',{text:'More'}));
   const c=el('div',{class:'card'});
-  [['custom','\u2699\ufe0f','Customise categories, banks, cards'],['cards','\u{1F4B3}','Cards'],['lend','\u{1F91D}','Lending (money I gave)'],['debts','\u{1F4DD}','Debts (money I owe)'],['recur','\u{1F501}','Recurring and EMI'],['backup','\u{1F4BE}','Backup and reset']].forEach(m=>c.appendChild(el('div',{class:'row item',style:'cursor:pointer',onclick:()=>{moreView=m[0];render();}},[el('span',{text:m[1]+'  '+m[2]}),el('span',{text:'>'})])));
+  [['custom','\u2699\ufe0f','Customise categories, banks, cards'],['cards','\u{1F4B3}','Cards'],['lend','\u{1F91D}','Lending (money I gave)'],['debts','\u{1F4DD}','Debts (money I owe)'],['recur','\u{1F501}','Recurring and EMI'],['backup','\u{1F4BE}','Backup and reset'],['reports','📈','Reports and charts']].forEach(m=>c.appendChild(el('div',{class:'row item',style:'cursor:pointer',onclick:()=>{moreView=m[0];render();}},[el('span',{text:m[1]+'  '+m[2]}),el('span',{text:'>'})])));
   app.appendChild(c);return;
  }
  app.appendChild(el('button',{class:'btn sm',text:'< Back',onclick:()=>{moreView=null;render();}}));
  app.appendChild(el('div',{style:'height:10px'}));
- ({custom:vCustom,cards:vCards,lend:v=>vPeople(v,'lending','Money I gave'),debts:v=>vPeople(v,'debts','Money I owe'),recur:vRecur,backup:vBackup})[moreView](app);
+ ({custom:vCustom,cards:vCards,lend:v=>vPeople(v,'lending','Money I gave'),debts:v=>vPeople(v,'debts','Money I owe'),recur:vRecur,backup:vBackup,reports:vReports})[moreView](app);
 };
 function renameEverywhere(type,oldC,newC,oldS,newS){
  DB.entries.forEach(e=>{
@@ -343,7 +344,7 @@ function vCustom(app){
  const cats=DB.cats[cType];
  Object.keys(cats).forEach(cn=>{
   const c=el('div',{class:'card'});
-  c.appendChild(el('div',{class:'row'},[el('b',{text:cn}),el('span',{},[
+  c.appendChild(el('div',{class:'row'},[el('b',{text:ico(cn)+cn}),el('span',{},[
    el('button',{class:'btn sm',text:'Rename',onclick:()=>{const v=(prompt('New name',cn)||'').trim();if(v&&v!==cn&&!cats[v]){const nc={};Object.keys(cats).forEach(k=>nc[k===cn?v:k]=cats[k]);DB.cats[cType]=nc;renameEverywhere(cType,cn,v);save();render();}}}),
    document.createTextNode(' '),
    el('button',{class:'btn sm',text:'Delete',onclick:()=>{if(confirm('Delete '+cn+' and its subheads? Old entries keep their name.')){delete cats[cn];save();render();}}})
@@ -389,7 +390,7 @@ function vCards(app){
   const dt=el('input',{type:'date',value:todayStr()});
   const err=el('div',{class:'err'});
   [am,bk,dt,err].forEach(x=>c.appendChild(x));
-  c.appendChild(el('button',{class:'btn pri',text:'Record bill payment',onclick:()=>{const v=parseFloat(am.value);if(!v||v<=0){err.textContent='Enter the amount you paid';return;}if(!bk.value){err.textContent='Add a bank account first';return;}DB.cardPays.push({id:uid(),card:cn,amount:v,bank:bk.value,date:dt.value||todayStr()});save();render();}}));
+  c.appendChild(el('button',{class:'btn pri',text:'💳 Record bill payment',onclick:()=>{const v=parseFloat(am.value);if(!v||v<=0){err.textContent='Enter the amount you paid';return;}if(!bk.value){err.textContent='Add a bank account first';return;}DB.cardPays.push({id:uid(),card:cn,amount:v,bank:bk.value,date:dt.value||todayStr()});save();render();}}));
   app.appendChild(c);
  });
 }
@@ -461,11 +462,79 @@ function vRecur(app){
  });
  app.appendChild(l);
 }
+let repPeriod='quarter',repYear=new Date().getFullYear();
+function barChart(ps){
+ const W=340,H=190,b=26,t=10,n=ps.length;
+ const mx=Math.max(1,...ps.flatMap(p=>[p.inc,Math.max(0,p.spent),p.sav]));
+ const gw=(W-10)/n,bw=Math.min(22,gw/4);
+ let h=`<svg viewBox='0 0 ${W} ${H}' width='100%' role='img' aria-label='Income, spent and saved by period'><line x1='5' y1='${H-b}' x2='${W-5}' y2='${H-b}' stroke='#d8dee4'/>`;
+ ps.forEach((p,i)=>{
+  const x0=5+i*gw+(gw-3*bw-4)/2;
+  [[p.inc,'#1f6feb'],[Math.max(0,p.spent),'#cf222e'],[p.sav,'#8250df']].forEach((v,j)=>{const bh=(H-b-t)*v[0]/mx;h+=`<rect x='${x0+j*(bw+2)}' y='${H-b-bh}' width='${bw}' height='${bh}' rx='3' fill='${v[1]}'/>`;});
+  h+=`<text x='${5+i*gw+gw/2}' y='${H-8}' font-size='${n>6?9:11}' text-anchor='middle' fill='#5f6b76'>${p.label}</text>`;
+ });
+ return h+`</svg><div class='mut'>🟦 Income &nbsp; 🟥 Spent &nbsp; 🟪 Saved</div>`;
+}
+function pieChart(items){
+ const tot=items.reduce((s,x)=>s+x[1],0);
+ if(!tot)return `<p class='mut'>Nothing to show yet.</p>`;
+ const cols=['#1f6feb','#cf222e','#1a7f37','#8250df','#d29922','#0e8a9c','#bf3989','#6e7781'];
+ let a=-Math.PI/2,h=`<svg viewBox='-110 -110 220 220' width='220' height='220' style='display:block;margin:auto' role='img' aria-label='Share of each category'>`;
+ items.forEach((x,i)=>{
+  const f=x[1]/tot,a2=a+f*2*Math.PI;
+  if(f>=0.999){h+=`<circle r='100' fill='${cols[i%8]}'/>`;}
+  else{const x1=100*Math.cos(a),y1=100*Math.sin(a),x2=100*Math.cos(a2),y2=100*Math.sin(a2);h+=`<path d='M0 0 L${x1} ${y1} A100 100 0 ${f>0.5?1:0} 1 ${x2} ${y2} Z' fill='${cols[i%8]}'/>`;}
+  a=a2;
+ });
+ h+=`<circle r='48' fill='#fff'/></svg>`;
+ items.forEach((x,i)=>{h+=`<div class='row item'><span><span style='color:${cols[i%8]}'>●</span> ${ico(x[0])}${x[0]}</span><b>${fmt(x[1])} (${Math.round(x[1]/tot*100)}%)</b></div>`;});
+ return h;
+}
+function lineChart(vals,labels,color){
+ const W=340,H=150,b=22,t=10,n=vals.length;
+ const mx=Math.max(1,...vals);
+ const pts=vals.map((v,i)=>[10+(W-20)*(n>1?i/(n-1):0.5),H-b-(H-b-t)*v/mx]);
+ let h=`<svg viewBox='0 0 ${W} ${H}' width='100%' role='img' aria-label='Savings building up over the year'><line x1='5' y1='${H-b}' x2='${W-5}' y2='${H-b}' stroke='#d8dee4'/>`;
+ h+=`<polyline fill='none' stroke='${color}' stroke-width='3' points='${pts.map(p=>p[0]+','+p[1]).join(' ')}'/>`;
+ pts.forEach((p,i)=>{h+=`<circle cx='${p[0]}' cy='${p[1]}' r='3.5' fill='${color}'/><text x='${p[0]}' y='${H-6}' font-size='9' text-anchor='middle' fill='#5f6b76'>${labels[i]}</text>`;});
+ return h+'</svg>';
+}
+function vReports(app){
+ const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ const y=repYear;const mm=k=>y+'-'+pad(k);
+ app.appendChild(el('h3',{text:'📈 Reports'}));
+ const seg=el('div',{class:'seg'});
+ [['quarter','Quarterly'],['half','Half yearly'],['year','Yearly']].forEach(x=>seg.appendChild(el('button',{text:x[1],class:repPeriod===x[0]?'on':'',onclick:()=>{repPeriod=x[0];render();}})));
+ app.appendChild(seg);
+ app.appendChild(el('div',{class:'row',style:'margin-bottom:12px'},[el('button',{class:'btn sm',text:'<',onclick:()=>{repYear--;render();}}),el('b',{text:String(y)}),el('button',{class:'btn sm',text:'>',onclick:()=>{repYear++;render();}})]));
+ let ps=[];
+ if(repPeriod==='quarter')for(let q=0;q<4;q++)ps.push({label:'Q'+(q+1),months:[1,2,3].map(k=>mm(q*3+k))});
+ else if(repPeriod==='half')for(let h=0;h<2;h++)ps.push({label:'H'+(h+1),months:[1,2,3,4,5,6].map(k=>mm(h*6+k))});
+ else for(let k=1;k<=12;k++)ps.push({label:MN[k-1],months:[mm(k)]});
+ ps.forEach(p=>{p.inc=0;p.spent=0;p.sav=0;p.months.forEach(m=>{const s=monthStats(m);p.inc+=s.incReal;p.spent+=s.spent;p.sav+=s.sav;});});
+ const T={inc:0,spent:0,sav:0};ps.forEach(p=>{T.inc+=p.inc;T.spent+=p.spent;T.sav+=p.sav;});
+ const g=el('div',{class:'grid'});
+ [['Income',T.inc],['Spent (net)',T.spent],['Saved',T.sav],['Left over',T.inc-T.spent-T.sav]].forEach(x=>g.appendChild(el('div',{class:'m',html:'<small>'+x[0]+' in '+y+'</small><b>'+fmt(x[1])+'</b>'})));
+ app.appendChild(g);
+ app.appendChild(el('div',{class:'card',html:'<b>Income, spent and saved</b>'+barChart(ps)}));
+ const tb=el('div',{class:'card'});tb.appendChild(el('b',{text:'The numbers'}));
+ ps.forEach(p=>tb.appendChild(el('div',{class:'item',html:'<div class=row><b>'+p.label+'</b><span>Left '+fmt(p.inc-p.spent-p.sav)+'</span></div><small class=mut>Income '+fmt(p.inc)+' - Spent '+fmt(p.spent)+' - Saved '+fmt(p.sav)+'</small>'})));
+ app.appendChild(tb);
+ const all=[];for(let k=1;k<=12;k++)all.push(mm(k));
+ const cat={};all.forEach(m=>{const ne=netExpense(m);Object.keys(ne).forEach(c=>{cat[c]=(cat[c]||0)+ne[c].t;});});
+ const catItems=Object.keys(cat).map(c=>[c,cat[c]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ app.appendChild(el('div',{class:'card',html:'<b>Where the money went in '+y+'</b>'+pieChart(catItems)}));
+ const sv={};DB.entries.filter(e=>e.type==='savings'&&e.date.slice(0,4)===String(y)).forEach(e=>{const k=e.sub||e.cat;sv[k]=(sv[k]||0)+e.amount;});
+ const svItems=Object.keys(sv).map(c=>[c,sv[c]]).sort((a,b)=>b[1]-a[1]);
+ app.appendChild(el('div',{class:'card',html:'<b>How your savings are spread</b>'+pieChart(svItems)}));
+ let acc=0;const cum=all.map(m=>{acc+=monthStats(m).sav;return acc;});
+ app.appendChild(el('div',{class:'card',html:'<b>Savings building up in '+y+'</b>'+lineChart(cum,MN,'#8250df')}));
+}
 function vBackup(app){
  app.appendChild(el('h3',{text:'Backup and reset'}));
  const c=el('div',{class:'card'});
  c.appendChild(el('p',{class:'mut',text:'Your data lives only in this browser. Export a backup now and then.'}));
- c.appendChild(el('button',{class:'btn pri',text:'Export backup',onclick:()=>{const b=new Blob([JSON.stringify(DB)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='budget-backup-'+todayStr()+'.json';a.click();URL.revokeObjectURL(u);}}));
+ c.appendChild(el('button',{class:'btn pri',text:'⬇️ Export backup',onclick:()=>{const b=new Blob([JSON.stringify(DB)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='budget-backup-'+todayStr()+'.json';a.click();URL.revokeObjectURL(u);}}));
  c.appendChild(el('label',{text:'Import a backup file'}));
  const f=el('input',{type:'file',accept:'application/json'});const msg=el('div',{class:'err'});
  f.onchange=()=>{const file=f.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{try{DB=Object.assign(fresh(),JSON.parse(rd.result));save();moreView=null;screen='home';render();}catch(e){msg.textContent='That file is not a valid backup';}};rd.readAsText(file);};
