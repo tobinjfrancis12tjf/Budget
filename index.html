@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1f6feb"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Budget"><title>Budget</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1f6feb"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Budget"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><title>Budget</title>
 <style>
 :root{--pri:#1f6feb;--bd:#d8dee4;--mut:#5f6b76;--bad:#cf222e;--good:#1a7f37;--bg:#f4f6f8;--n:#eef1f4}
 *{box-sizing:border-box}
@@ -38,7 +38,7 @@ nav .on{color:var(--pri)}
 (function(){
 const KEY='budget_pro_v1';
 const DEF={income:{'Salary':['Fixed','Variable pay'],'Gift':[],'Other':[]},expense:{'Food':['Groceries','Dining out'],'Transport':['Fuel','Cab'],'Bills':['Electricity','Mobile','Internet'],'Shopping':['Online','Offline'],'Health':[],'Family':[],'EMI':[],'Other':[]},savings:{'Savings':['Stocks','Mutual funds','FD','Other']}};
-function fresh(){return {setup:false,cats:{income:{},expense:{},savings:{}},banks:[],cards:[],entries:[],recurring:[],lending:[],debts:[],stmts:{},opening:{},cardPays:[],bankOpen:{},savOpen:{},cardDay:{},bankActual:{}};}
+function fresh(){return {setup:false,cats:{income:{},expense:{},savings:{}},banks:[],cards:[],entries:[],recurring:[],lending:[],debts:[],stmts:{},opening:{},cardPays:[],bankOpen:{},savOpen:{},cardDay:{},bankActual:{},goals:[]};}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d)return Object.assign(fresh(),d);}catch(e){}return fresh();}
 let DB=load();
 function save(){localStorage.setItem(KEY,JSON.stringify(DB));}
@@ -173,6 +173,8 @@ R.add=function(app){
   host.appendChild(el('label',{text:type==='expense'?'Paid from':(type==='income'?'Received in (bank account)':'Paid from (bank account)')}));
   const pay=el('select');(type==='expense'?payOptions():DB.banks).forEach(p=>pay.appendChild(el('option',{value:p,text:p})));
   if(ed&&ed.pay)pay.value=ed.pay;host.appendChild(pay);
+  let goalSel=null;
+  if(type==='savings'){host.appendChild(el('label',{text:'Goal this goes toward (optional)'}));goalSel=el('select');goalSel.appendChild(el('option',{value:'',text:'No goal'}));DB.goals.forEach(g=>goalSel.appendChild(el('option',{value:g.id,text:'\u{1F3AF} '+g.name})));if(ed&&ed.goalId)goalSel.value=ed.goalId;host.appendChild(goalSel);}
   let off=null;
   if(type==='income'){
    host.appendChild(el('label',{text:'Offset against an expense (optional)'}));
@@ -196,6 +198,7 @@ R.add=function(app){
    if(!pay.value){err.textContent='Add a bank account in More, then Customise';return;}
    const f={type,amount:a,date:dt.value,cat:cp.cs.value,sub:cp.ss.style.display==='none'?'':cp.ss.value,pay:pay.value,note:note.value};
    if(off&&off.value){const p=off.value.split('|');f.offCat=p[0];f.offSub=p[1]||'';}
+   if(goalSel)f.goalId=goalSel.value;
    if(ed){delete ed.offCat;delete ed.offSub;Object.assign(ed,f);editing=null;save();go('history');return;}
    const e=Object.assign({id:uid()},f);
    if(rep&&rep.checked){const rid=uid();e.recId=rid;DB.recurring.push({id:rid,type,amount:a,day:+dt.value.slice(8,10),cat:f.cat,sub:f.sub,pay:f.pay,note:f.note,start:dt.value.slice(0,7)});}
@@ -354,6 +357,43 @@ function cardDays(app){
  DB.cards.forEach(cn=>{c.appendChild(el('label',{text:cn+': statement day of the month (1 to 28). Leave empty to use the calendar month.'}));const i=el('input',{type:'number',min:'1',max:'28',value:DB.cardDay[cn]||''});i.onchange=()=>{const v=parseInt(i.value);if(v>=1&&v<=28)DB.cardDay[cn]=v;else delete DB.cardDay[cn];save();render();};c.appendChild(i);});
  app.appendChild(c);
 }
+function goalSaved(g){return sum(DB.entries.filter(e=>e.type==='savings'&&e.goalId===g.id));}
+function monthsLeft(by){const n=todayStr().slice(0,7);return (+by.slice(0,4)-+n.slice(0,4))*12+(+by.slice(5,7)-+n.slice(5,7));}
+function vGoals(app){
+ app.appendChild(el('h3',{text:'🎯 Goals'}));
+ const c=el('div',{class:'card'});c.appendChild(el('b',{text:'New goal'}));
+ c.appendChild(el('label',{text:'Goal name'}));const nm=el('input',{placeholder:'e.g. New phone'});c.appendChild(nm);
+ c.appendChild(el('label',{text:'Type'}));const kd=el('select');kd.appendChild(el('option',{value:'short',text:'Short term'}));kd.appendChild(el('option',{value:'long',text:'Long term'}));c.appendChild(kd);
+ c.appendChild(el('label',{text:'Target amount (\u20b9)'}));const am=el('input',{type:'number',min:'1'});c.appendChild(am);
+ c.appendChild(el('label',{text:'Month you want to reach it'}));const mo=el('input',{type:'month',value:shiftMonth(todayStr().slice(0,7),6)});c.appendChild(mo);
+ const err=el('div',{class:'err'});c.appendChild(err);
+ c.appendChild(el('button',{class:'btn pri',text:'🎯 Add goal',onclick:()=>{const a=parseFloat(am.value);if(!nm.value.trim()||!(a>0)||!mo.value){err.textContent='Enter a name, a target amount and a month';return;}DB.goals.push({id:uid(),name:nm.value.trim(),kind:kd.value,target:a,by:mo.value});save();render();}}));
+ app.appendChild(c);
+ if(!DB.goals.length){app.appendChild(el('p',{class:'mut',text:'No goals yet. When you add a savings entry, you can tag it to a goal.'}));return;}
+ [['short','Short term goals'],['long','Long term goals']].forEach(gr=>{
+  const list=DB.goals.filter(g=>g.kind===gr[0]).sort((a,b)=>a.by.localeCompare(b.by));
+  if(!list.length)return;
+  app.appendChild(el('b',{text:gr[1]}));
+  list.forEach(g=>{
+   const sv=goalSaved(g),pct=Math.min(100,Math.round(sv/g.target*100)),ml=monthsLeft(g.by);
+   const d=el('div',{class:'card',style:'margin-top:8px'});
+   d.appendChild(el('div',{class:'row'},[el('b',{text:'🎯 '+g.name}),el('b',{text:pct+'%'})]));
+   d.appendChild(el('div',{class:'bar'},[el('i',{style:'width:'+pct+'%'})]));
+   d.appendChild(el('div',{class:'row',style:'margin-top:6px'},[el('span',{text:fmt(sv)+' of '+fmt(g.target)}),el('span',{class:'mut',text:'by '+monthName(g.by)})]));
+   let msg;
+   if(sv>=g.target)msg='Goal reached. 🎉';
+   else if(ml>0)msg=ml+' month'+(ml>1?'s':'')+' left. Save about '+fmt((g.target-sv)/ml)+' a month to make it.';
+   else if(ml===0)msg='This is the target month. '+fmt(g.target-sv)+' still to go.';
+   else msg='Target month has passed. '+fmt(g.target-sv)+' short.';
+   d.appendChild(el('div',{class:'mut',text:msg}));
+   d.appendChild(el('div',{style:'display:flex;gap:8px;margin-top:8px'},[
+    el('button',{class:'btn sm',text:'✏️ Edit',onclick:()=>{const n=(prompt('Goal name',g.name)||'').trim();const a=parseFloat(prompt('Target amount',g.target));const m=(prompt('Target month, like 2027-06',g.by)||'').trim();if(n)g.name=n;if(a>0)g.target=a;if(/^\d{4}-\d{2}$/.test(m))g.by=m;save();render();}}),
+    el('button',{class:'btn sm',text:'Delete',onclick:()=>{if(confirm('Delete this goal? Your savings entries stay.')){DB.goals=DB.goals.filter(x=>x.id!==g.id);save();render();}}})
+   ]));
+   app.appendChild(d);
+  });
+ });
+}
 function vRedeem(app){
  app.appendChild(el('h3',{text:'💹 Sell or redeem savings'}));
  const c=el('div',{class:'card'});
@@ -378,12 +418,12 @@ R.more=function(app){
  if(!moreView){
   app.appendChild(el('h3',{text:'More'}));
   const c=el('div',{class:'card'});
-  [['custom','\u2699\ufe0f','Customise categories, banks, cards'],['cards','\u{1F4B3}','Cards'],['lend','\u{1F91D}','Lending (money I gave)'],['debts','\u{1F4DD}','Debts (money I owe)'],['recur','\u{1F501}','Recurring and EMI'],['backup','\u{1F4BE}','Backup and reset'],['reports','📈','Reports and charts'],['redeem','💹','Sell or redeem savings']].forEach(m=>c.appendChild(el('div',{class:'row item',style:'cursor:pointer',onclick:()=>{moreView=m[0];render();}},[el('span',{text:m[1]+'  '+m[2]}),el('span',{text:'>'})])));
+  [['custom','\u2699\ufe0f','Customise categories, banks, cards'],['cards','\u{1F4B3}','Cards'],['lend','\u{1F91D}','Lending (money I gave)'],['debts','\u{1F4DD}','Debts (money I owe)'],['recur','\u{1F501}','Recurring and EMI'],['backup','\u{1F4BE}','Backup and reset'],['reports','📈','Reports and charts'],['redeem','💹','Sell or redeem savings'],['goals','🎯','Goals']].forEach(m=>c.appendChild(el('div',{class:'row item',style:'cursor:pointer',onclick:()=>{moreView=m[0];render();}},[el('span',{text:m[1]+'  '+m[2]}),el('span',{text:'>'})])));
   app.appendChild(c);return;
  }
  app.appendChild(el('button',{class:'btn sm',text:'< Back',onclick:()=>{moreView=null;render();}}));
  app.appendChild(el('div',{style:'height:10px'}));
- ({custom:vCustom,cards:vCards,lend:v=>vPeople(v,'lending','Money I gave'),debts:v=>vPeople(v,'debts','Money I owe'),recur:vRecur,backup:vBackup,reports:vReports,redeem:vRedeem})[moreView](app);
+ ({custom:vCustom,cards:vCards,lend:v=>vPeople(v,'lending','Money I gave'),debts:v=>vPeople(v,'debts','Money I owe'),recur:vRecur,backup:vBackup,reports:vReports,redeem:vRedeem,goals:vGoals})[moreView](app);
 };
 function renameEverywhere(type,oldC,newC,oldS,newS){
  DB.entries.forEach(e=>{
@@ -611,4 +651,5 @@ function vBackup(app){
 }
 render();
 })();
-</script></body></html>
+</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js');});}</script></body></html>
