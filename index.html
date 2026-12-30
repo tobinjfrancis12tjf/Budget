@@ -65,7 +65,7 @@ function monthStats(m){
  const incReal=sum(inc)-offs+gain;
  const spent=gross-offs;
  const open=openingFor(m);
- const isCard=e=>e.type==='expense'&&DB.cards.indexOf(e.pay)>=0;const cardExp=sum(es.filter(isCard));const billPaid=DB.cardPays.filter(p=>p.date.slice(0,7)===m).reduce((s,p)=>s+p.amount,0);const due=sum(DB.entries.filter(e=>isCard(e)&&e.date.slice(0,7)<=m))-DB.cardPays.filter(p=>p.date.slice(0,7)<=m).reduce((s,p)=>s+p.amount,0);const left=open+incReal-(spent-cardExp)-billPaid-sav;return {es,incReal,gross,offs,spent,sav,open,cardExp,billPaid,due,left,actual:left-due};
+ const isCard=e=>e.type==='expense'&&DB.cards.indexOf(e.pay)>=0;const cardExp=sum(es.filter(isCard));const billPaid=DB.cardPays.filter(p=>p.date.slice(0,7)===m).reduce((s,p)=>s+p.amount,0);const due=DB.cards.reduce((s,cn)=>s+cardDueTotal(cn,m),0);const left=open+incReal-(spent-cardExp)-billPaid-sav;return {es,incReal,gross,offs,spent,sav,open,cardExp,billPaid,due,left,actual:left-due};
 }
 function openingFor(m){
  if(DB.opening[m]!==undefined)return DB.opening[m];
@@ -236,8 +236,16 @@ function groupBy(es,type,real){
  es.filter(e=>e.type===type&&!(real&&e.offCat)).forEach(e=>{const o=out[e.cat]||(out[e.cat]={t:0,s:{}});o.t+=e.amount;const k=e.sub||'General';o.s[k]=(o.s[k]||0)+e.amount;});
  return out;
 }
+function fold(title,total,children,open){
+ const d=el('details',{class:'card',style:'padding:0'});if(open)d.setAttribute('open','');
+ const s=el('summary',{style:'cursor:pointer;padding:14px;list-style:none'});
+ s.appendChild(el('div',{class:'row',html:'<b>'+title+'</b><span><b>'+(total===null?'':fmt(total))+'</b> &nbsp;▾</span>'}));
+ d.appendChild(s);
+ const inner=el('div',{style:'padding:0 14px 14px'});children.forEach(c=>inner.appendChild(c));d.appendChild(inner);
+ return d;
+}
 function expandList(title,obj,color){
- const c=el('div',{class:'card'});c.appendChild(el('b',{text:title}));
+ const c=el('div',{});
  const keys=Object.keys(obj).sort((a,b)=>obj[b].t-obj[a].t);
  const mx=Math.max(1,...keys.map(k=>Math.abs(obj[k].t)));
  if(!keys.length)c.appendChild(el('p',{class:'mut',text:'Nothing yet.'}));
@@ -250,19 +258,19 @@ function expandList(title,obj,color){
   Object.keys(obj[k].s).forEach(n=>d.appendChild(el('div',{class:'sub',html:'<span>'+n+'</span><span>'+fmt(obj[k].s[n])+'</span>'})));
   c.appendChild(d);
  });
- return c;
+ return fold(title,keys.reduce((x,k)=>x+obj[k].t,0),[c]);
 }
 R.summary=function(app){
  const s=monthStats(cur);
  const g=el('div',{class:'grid'});
  [['Opening',s.open],['Income',s.incReal],['Spent (net)',s.spent],['Saved',s.sav]].forEach(x=>g.appendChild(el('div',{class:'m',html:'<small>'+x[0]+'</small><b>'+fmt(x[1])+'</b>'})));
  app.appendChild(g);
- app.appendChild(el('div',{class:'card',html:'<div class=row><span>In bank at month end</span><b>'+fmt(s.left)+'</b></div><div class=row><span>Card bills still unpaid</span><b>'+fmt(s.due)+'</b></div><div class=row><span><b>Actually left</b></span><b>'+fmt(s.actual)+'</b></div><small class=mut>Anything not saved carries to next month.</small>'}));
- const oc=el('div',{class:'card'});oc.appendChild(el('label',{text:'Set opening balance for this month'}));
+ app.appendChild(el('div',{class:'card',style:'background:#eef5ff;border-color:#9ec1ff',html:'<small class=mut>Actually left after card dues</small><div style="font-size:28px;font-weight:700">'+fmt(s.actual)+'</div><div class=mut>In bank '+fmt(s.left)+' - card bills unpaid '+fmt(s.due)+'. Whatever is not saved carries to next month.</div>'}));
+ const oc=el('div',{});oc.appendChild(el('label',{text:'Set opening balance for this month'}));
  const oi=el('input',{type:'number',placeholder:fmt(s.open)});oc.appendChild(oi);
  oc.appendChild(el('button',{class:'btn sm',text:'Save opening balance',onclick:()=>{if(oi.value!==''){DB.opening[cur]=parseFloat(oi.value)||0;save();render();}}}));
- app.appendChild(oc);
- const bc=el('div',{class:'card'});bc.appendChild(el('b',{text:'Money in each bank, till end of '+monthName(cur)}));
+ app.appendChild(fold('⚙️ Month opening balance',s.open,[oc]));
+ const bc=el('div',{});
  if(!DB.banks.length)bc.appendChild(el('p',{class:'mut',text:'No bank accounts yet. Add one in More, then Customise.'}));
  let bankTotal=0;
  DB.banks.forEach(b=>{
@@ -300,17 +308,17 @@ R.summary=function(app){
  cai.onchange=()=>{if(cai.value==='')delete DB.cashActual[cur];else DB.cashActual[cur]=parseFloat(cai.value)||0;save();render();};
  cbox.appendChild(el('label',{text:'Actual cash at end of '+monthName(cur)}));cbox.appendChild(cai);cbox.appendChild(cres);
  bc.appendChild(cbox);
- app.appendChild(bc);
- app.appendChild(expandList('Expenses (net of offsets), tap to open',netExpense(cur)));
- app.appendChild(expandList('Income, tap to open',groupBy(s.es,'income',true),'#1a7f37'));
- const oi2=s.es.filter(e=>e.type==='income'&&e.offCat);const ocard=el('div',{class:'card'});ocard.appendChild(el('b',{text:'Offset income received'}));
+ app.appendChild(fold('🏦 Banks and cash',bankTotal+cbal,[bc],true));
+ app.appendChild(expandList('💸 Expenses, net of offsets',netExpense(cur)));
+ app.appendChild(expandList('💰 Income',groupBy(s.es,'income',true),'#1a7f37'));
+ const oi2=s.es.filter(e=>e.type==='income'&&e.offCat);const ocard=el('div',{});
  if(!oi2.length)ocard.appendChild(el('p',{class:'mut',text:'None this month.'}));
  oi2.forEach(e=>ocard.appendChild(el('div',{class:'row item',html:'<span>'+e.cat+(e.sub?' > '+e.sub:'')+'<br><small class=mut>'+e.date+' offsets '+e.offCat+(e.offSub?' > '+e.offSub:'')+'</small></span><b>'+fmt(e.amount)+'</b>'})));
  if(oi2.length)ocard.appendChild(el('div',{class:'row',html:'<span>Total offset</span><b>'+fmt(sum(oi2))+'</b>'}));
- app.appendChild(ocard);
- app.appendChild(expandList('Savings by type',groupBy(s.es,'savings'),'#8250df'));
+ app.appendChild(fold('↩️ Offset income received',sum(oi2),[ocard]));
+ app.appendChild(expandList('📊 Savings added this month',groupBy(s.es,'savings'),'#8250df'));
  const byBank={};s.es.filter(e=>e.type==='savings').forEach(e=>{const o=byBank[e.pay]||(byBank[e.pay]={t:0,s:{}});o.t+=e.amount;const k=e.cat+(e.sub?' > '+e.sub:'');o.s[k]=(o.s[k]||0)+e.amount;});
- const hc=el('div',{class:'card'});hc.appendChild(el('b',{text:'Savings holdings till end of '+monthName(cur)}));
+ const hc=el('div',{});
  const hkeys={};Object.keys(DB.cats.savings).forEach(c=>{const ss=DB.cats.savings[c];if(ss.length)ss.forEach(x=>hkeys[x]=1);else hkeys[c]=1;});
  DB.entries.forEach(e=>{if(e.type==='savings'||e.type==='redeem')hkeys[e.sub||e.cat]=1;});
  Object.keys(DB.savOpen).forEach(k=>hkeys[k]=1);
@@ -327,20 +335,20 @@ R.summary=function(app){
   hrow.appendChild(el('label',{text:'Opening amount of '+k}));hrow.appendChild(hi);hc.appendChild(hrow);
  });
  hc.appendChild(el('div',{class:'row',style:'margin-top:8px',html:'<span>Total savings</span><b>'+fmt(htot)+'</b>'}));
- app.appendChild(hc);
- const rc=el('div',{class:'card'});rc.appendChild(el('b',{text:'Card statement check'}));
+ app.appendChild(fold('🐖 Savings holdings',htot,[hc]));
+ const rc=el('div',{});
  if(!DB.cards.length)rc.appendChild(el('p',{class:'mut',text:'No cards added yet.'}));
  DB.cards.forEach(cn=>{
-  const pr=cardPeriod(cn,cur);const tr=sum(DB.entries.filter(e=>e.type==='expense'&&e.pay===cn&&e.date>=pr[0]&&e.date<=pr[1]));
+  const pr=cardPeriod(cn,cur);const tr=cardBill(cn,cur).trk;
   const key=cur+'|'+cn;
   rc.appendChild(el('label',{text:cn+(DB.cardDay[cn]?' ('+pr[0]+' to '+pr[1]+')':'')+': tracked '+fmt(tr)+'. Enter statement total'}));
   const inp=el('input',{type:'number',value:DB.stmts[key]!==undefined?DB.stmts[key]:''});
   const res=el('div',{class:'mut'});
   function upd(){const v=DB.stmts[key];res.textContent=(v===undefined||v==='')?'':(v===tr?'Matches':(v>tr?'Statement is '+fmt(v-tr)+' higher':'Tracked is '+fmt(tr-v)+' higher'));}
-  inp.onchange=()=>{DB.stmts[key]=inp.value===''?undefined:parseFloat(inp.value);save();upd();};
+  inp.onchange=()=>{if(inp.value==='')delete DB.stmts[key];else DB.stmts[key]=parseFloat(inp.value)||0;save();render();};
   upd();rc.appendChild(inp);rc.appendChild(res);
  });
- app.appendChild(rc);
+ app.appendChild(fold('💳 Card statements',s.due,[rc]));
 };
 function bankFlow(b,fromM,toM){
  let t=0;
@@ -385,6 +393,21 @@ function vTransfer(app){
   save();cur=(dt.value||todayStr()).slice(0,7);moreView=null;screen='home';render();
  }}));
  app.appendChild(c);
+}
+function cardBill(cn,m){
+ const pr=cardPeriod(cn,m);
+ const trk=sum(DB.entries.filter(e=>e.type==='expense'&&e.pay===cn&&e.date>=pr[0]&&e.date<=pr[1]));
+ const st=DB.stmts[m+'|'+cn];
+ return {pr,trk,bill:(st!==undefined&&st!=='')?st:trk,manual:(st!==undefined&&st!==''),paid:DB.cardPays.filter(p=>p.card===cn&&(p.forMonth||p.date.slice(0,7))===m).reduce((x,p)=>x+p.amount,0)};
+}
+function cardDueTotal(cn,uptoM){
+ let t=0;const ms={};
+ DB.entries.forEach(e=>{if(e.type==='expense'&&e.pay===cn){for(let i=0;i<2;i++){}}});
+ const first=DB.entries.filter(e=>e.type==='expense'&&e.pay===cn).map(e=>e.date.slice(0,7)).sort()[0];
+ if(!first)return DB.cardPays.filter(p=>p.card===cn).reduce((x,p)=>x-p.amount,0);
+ let m=shiftMonth(first,-1),n=0;
+ while(m<=shiftMonth(uptoM,1)&&n<240){const b=cardBill(cn,m);t+=b.bill;m=shiftMonth(m,1);n++;}
+ return t-DB.cardPays.filter(p=>p.card===cn).reduce((x,p)=>x+p.amount,0);
 }
 function cardPeriod(cn,m){
  const d=DB.cardDay[cn];
@@ -523,7 +546,7 @@ function vCards(app){
   const emi=mo.filter(e=>e.cat==='EMI'||(e.recId&&DB.recurring.some(r=>r.id===e.recId&&r.months)));
   const reg=mo.filter(e=>emi.indexOf(e)<0);
   const paid=DB.cardPays.filter(p=>p.card===cn);
-  const due=sum(all)-sum(paid);
+  const due=cardDueTotal(cn,cur);
   const c=el('div',{class:'card'});
   c.appendChild(el('div',{class:'row',html:'<b>'+cn+'</b><b>Due '+fmt(due)+'</b>'}));
   c.appendChild(el('div',{class:'mut',text:(DB.cardDay[cn]?pr[0]+' to '+pr[1]:monthName(cur))+': regular '+fmt(sum(reg))+', EMIs '+fmt(sum(emi))+', total '+fmt(sum(mo))}));
@@ -532,14 +555,17 @@ function vCards(app){
   c.appendChild(el('label',{text:'Bill payments this month'}));
   const pm=paid.filter(p=>p.date.slice(0,7)===cur);
   if(!pm.length)c.appendChild(el('div',{class:'mut',text:'None'}));
-  pm.forEach(p=>c.appendChild(el('div',{class:'row item'},[el('span',{html:'Paid from '+p.bank+'<br><small class=mut>'+p.date+'</small>'}),el('span',{},[el('b',{text:fmt(p.amount)+' '}),el('button',{class:'btn sm',text:'Delete',onclick:()=>{DB.cardPays=DB.cardPays.filter(x=>x.id!==p.id);save();render();}})])])));
+  pm.forEach(p=>c.appendChild(el('div',{class:'row item'},[el('span',{html:'Paid from '+p.bank+'<br><small class=mut>'+p.date+(p.forMonth?' - for '+monthName(p.forMonth):'')+'</small>'}),el('span',{},[el('b',{text:fmt(p.amount)+' '}),el('button',{class:'btn sm',text:'Delete',onclick:()=>{DB.cardPays=DB.cardPays.filter(x=>x.id!==p.id);save();render();}})])])));
+  c.appendChild(el('label',{text:'Bill for each month'}));
+  for(let i=0;i<4;i++){const bm=shiftMonth(cur,-i),bb=cardBill(cn,bm);if(!bb.bill&&!bb.paid&&i>0)continue;c.appendChild(el('div',{class:'row item',html:'<span>'+monthName(bm)+(bb.manual?' (your statement)':'')+'<br><small class=mut>'+bb.pr[0]+' to '+bb.pr[1]+' - paid '+fmt(bb.paid)+'</small></span><b class="'+(bb.bill-bb.paid>0?'neg':'pos')+'">'+fmt(bb.bill-bb.paid)+' due</b>'}));}
   c.appendChild(el('label',{text:'Record a bill payment from your savings account'}));
+  const fm=el('select');for(let i=0;i<6;i++){const bm=shiftMonth(cur,-1-i+1);fm.appendChild(el('option',{value:bm,text:'Paying the bill of '+monthName(bm)}));}fm.value=shiftMonth(todayStr().slice(0,7),-1);c.appendChild(fm);
   const am=el('input',{type:'number',placeholder:'Amount paid'});
   const bk=el('select');DB.banks.forEach(b=>bk.appendChild(el('option',{value:b,text:b})));
   const dt=el('input',{type:'date',value:todayStr()});
   const err=el('div',{class:'err'});
   [am,bk,dt,err].forEach(x=>c.appendChild(x));
-  c.appendChild(el('button',{class:'btn pri',text:'💳 Record bill payment',onclick:()=>{const v=parseFloat(am.value);if(!v||v<=0){err.textContent='Enter the amount you paid';return;}if(!bk.value){err.textContent='Add a bank account first';return;}DB.cardPays.push({id:uid(),card:cn,amount:v,bank:bk.value,date:dt.value||todayStr()});save();render();}}));
+  c.appendChild(el('button',{class:'btn pri',text:'💳 Record bill payment',onclick:()=>{const v=parseFloat(am.value);if(!v||v<=0){err.textContent='Enter the amount you paid';return;}if(!bk.value){err.textContent='Add a bank account first';return;}DB.cardPays.push({id:uid(),card:cn,amount:v,bank:bk.value,date:dt.value||todayStr(),forMonth:fm.value});save();render();}}));
   app.appendChild(c);
  });
 }
